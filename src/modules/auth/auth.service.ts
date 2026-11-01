@@ -5,8 +5,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import bcrypt from 'bcrypt';
-import { QueryFailedError } from 'typeorm';
 import { ConfigService } from '@/core/config/config.service';
+import { isUniqueViolation } from '@/common/database/is-unique-violation';
 import { UserService } from '@/modules/users/user.service';
 import { UserStatus } from '@/modules/users/enums/user-status.enum';
 import {
@@ -18,7 +18,6 @@ import { TokenService } from '@/modules/auth/token.service';
 import { TokenPair } from '@/modules/auth/types/jwt-payload.type';
 
 const BCRYPT_COST = 12;
-const PG_UNIQUE_VIOLATION = '23505';
 const INVALID_CREDENTIALS = 'Invalid email or password';
 
 /**
@@ -59,10 +58,7 @@ export class AuthService {
       };
     } catch (error) {
       // Two concurrent registrations can both pass the check above.
-      if (
-        error instanceof QueryFailedError &&
-        (error.driverError as { code?: string })?.code === PG_UNIQUE_VIOLATION
-      ) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException('User already exist');
       }
       throw error;
