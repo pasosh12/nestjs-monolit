@@ -12,7 +12,7 @@ import { Role } from './role.entity';
 import { Permission } from './permission.entity';
 import { RoleGrant } from './role-grant.entity';
 import { UserRoleAssignment } from './user-role.entity';
-import { UserService } from '@/modules/users/user.service';
+import { User } from '@/modules/users/user.entity';
 
 jest.mock('typeorm-transactional', () => ({
   Transactional: () => () => undefined,
@@ -36,7 +36,7 @@ describe('RbacManagementService', () => {
   const grants = repo();
   const userRoles = repo();
   const cache = { invalidate: jest.fn() };
-  const users = { findById: jest.fn() };
+  const users = { exists: jest.fn() };
 
   const usersPermission = {
     id: 'p-users',
@@ -61,7 +61,7 @@ describe('RbacManagementService', () => {
           useValue: userRoles,
         },
         { provide: RbacCacheService, useValue: cache },
-        { provide: UserService, useValue: users },
+        { provide: getRepositoryToken(User), useValue: users },
       ],
     }).compile();
 
@@ -182,7 +182,7 @@ describe('RbacManagementService', () => {
 
   describe('user roles', () => {
     it('rejects unknown role ids', async () => {
-      users.findById.mockResolvedValue({ id: 1 });
+      users.exists.mockResolvedValue(true);
       roles.findBy.mockResolvedValue([]);
 
       await expect(
@@ -192,7 +192,7 @@ describe('RbacManagementService', () => {
     });
 
     it('replaces assignments', async () => {
-      users.findById.mockResolvedValue({ id: 1 });
+      users.exists.mockResolvedValue(true);
       roles.findBy.mockResolvedValue([{ id: 'r-editor' }]);
 
       await service.setUserRoles(1, ['r-editor']);

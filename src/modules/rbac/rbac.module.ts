@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UsersModule } from '@/modules/users/users.module';
+import { User } from '@/modules/users/user.entity';
 import { Role } from '@/modules/rbac/role.entity';
 import { Permission } from '@/modules/rbac/permission.entity';
 import { RoleGrant } from '@/modules/rbac/role-grant.entity';
@@ -14,8 +14,15 @@ import { AdminGuard } from '@/modules/rbac/admin.guard';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Role, Permission, RoleGrant, UserRoleAssignment]),
-    UsersModule,
+    // User repository is used directly (not UsersModule) so UsersModule
+    // can import RbacModule without a circular dependency.
+    TypeOrmModule.forFeature([
+      User,
+      Role,
+      Permission,
+      RoleGrant,
+      UserRoleAssignment,
+    ]),
   ],
   controllers: [RbacController],
   providers: [
