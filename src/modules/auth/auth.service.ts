@@ -20,7 +20,8 @@ import { TokenService } from '@/modules/auth/token.service';
 import { TokenPair } from '@/modules/auth/types/jwt-payload.type';
 import {
   ChallengeService,
-  ChallengeTicket,
+  confirmationRequired,
+  ConfirmationRequired,
 } from '@/modules/auth/challenge/challenge.service';
 
 const BCRYPT_COST = 12;
@@ -31,10 +32,6 @@ const INVALID_CREDENTIALS = 'Invalid email or password';
  * missing user takes as long as one with a wrong password.
  */
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync('dummy-password', BCRYPT_COST);
-
-export type ConfirmationRequired = ChallengeTicket & {
-  confirmationRequired: true;
-};
 
 export interface RegisterResult {
   message: string;
@@ -178,8 +175,9 @@ export class AuthService {
     challengeId: string,
   ): Promise<ConfirmationRequired> {
     this.assertConfirmationEnabled(flow);
-    const ticket = await this.challengeService.resend(challengeId, flow);
-    return { confirmationRequired: true, ...ticket };
+    return confirmationRequired(
+      await this.challengeService.resend(challengeId, flow),
+    );
   }
 
   async refresh(refreshToken: string | undefined): Promise<TokenPair> {
@@ -197,12 +195,9 @@ export class AuthService {
     user: User,
     flow: ConfirmedFlow,
   ): Promise<ConfirmationRequired> {
-    const ticket = await this.challengeService.create(
-      user.id,
-      flow,
-      user.email,
+    return confirmationRequired(
+      await this.challengeService.create(user.id, flow, user.email),
     );
-    return { confirmationRequired: true, ...ticket };
   }
 
   private async issueLogin(user: User): Promise<LoginResult> {
