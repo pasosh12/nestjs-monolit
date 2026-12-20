@@ -179,7 +179,11 @@ export class UserProfileService {
 
   private async findExisting(userId: number): Promise<User> {
     const user = await this.userService.findById(userId);
-    if (!user || user.status === UserStatus.DELETED) {
+    if (
+      !user ||
+      user.status === UserStatus.DELETED ||
+      user.status === UserStatus.PENDING
+    ) {
       throw new NotFoundException('User not found');
     }
     return user;

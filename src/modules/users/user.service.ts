@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '@/modules/users/user.entity';
 import { Transactional } from 'typeorm-transactional';
+import { UserStatus } from '@/modules/users/enums/user-status.enum';
 
 @Injectable()
 export class UserService {
@@ -20,10 +21,15 @@ export class UserService {
   }
 
   @Transactional()
-  async create(email: string, passwordHash: string): Promise<User> {
+  async create(
+    email: string,
+    passwordHash: string,
+    status = UserStatus.ACTIVE,
+  ): Promise<User> {
     const userInstance = this.userRepository.create({
       email,
       password: passwordHash,
+      status,
     });
     return this.userRepository.save(userInstance);
   }
