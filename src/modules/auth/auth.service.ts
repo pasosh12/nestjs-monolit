@@ -191,6 +191,14 @@ export class AuthService {
     return this.tokenService.createTokenPair(user);
   }
 
+  async me(userId: number): Promise<UserResponse> {
+    const user = await this.userService.findById(userId);
+    if (!user) {
+      throw new NotFoundException();
+    }
+    return toUserResponse(user);
+  }
+
   private async startConfirmation(
     user: User,
     flow: ConfirmedFlow,
