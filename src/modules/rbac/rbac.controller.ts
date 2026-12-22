@@ -12,7 +12,9 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { JoiValidationPipe } from '@/common/pipes/joi-validation.pipe';
+import { ApiJoiBody } from '@/common/swagger/api-joi-body.decorator';
 import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { AdminGuard } from '@/modules/rbac/admin.guard';
 import { RbacManagementService } from '@/modules/rbac/rbac-management.service';
@@ -29,6 +31,8 @@ import {
   updateGrantSchema,
 } from '@/modules/rbac/dto/rbac.dto';
 
+@ApiTags('admin/rbac')
+@ApiCookieAuth()
 @Controller('admin/rbac')
 @UseGuards(JwtAuthGuard, AdminGuard)
 export class RbacController {
@@ -40,11 +44,13 @@ export class RbacController {
   }
 
   @Post('roles')
+  @ApiJoiBody(roleSchema)
   createRole(@Body(new JoiValidationPipe(roleSchema)) dto: RoleDto) {
     return this.rbac.createRole(dto);
   }
 
   @Put('roles/:roleId')
+  @ApiJoiBody(roleSchema)
   updateRole(
     @Param('roleId', ParseUUIDPipe) roleId: string,
     @Body(new JoiValidationPipe(roleSchema)) dto: RoleDto,
@@ -64,6 +70,7 @@ export class RbacController {
   }
 
   @Post('permissions')
+  @ApiJoiBody(permissionSchema)
   createPermission(
     @Body(new JoiValidationPipe(permissionSchema)) dto: PermissionDto,
   ) {
@@ -71,6 +78,7 @@ export class RbacController {
   }
 
   @Put('permissions/:permissionId')
+  @ApiJoiBody(permissionSchema)
   updatePermission(
     @Param('permissionId', ParseUUIDPipe) permissionId: string,
     @Body(new JoiValidationPipe(permissionSchema)) dto: PermissionDto,
@@ -90,6 +98,7 @@ export class RbacController {
   }
 
   @Post('grants')
+  @ApiJoiBody(createGrantSchema)
   createGrant(
     @Body(new JoiValidationPipe(createGrantSchema)) dto: CreateGrantDto,
   ) {
@@ -97,6 +106,7 @@ export class RbacController {
   }
 
   @Put('grants/:grantId')
+  @ApiJoiBody(updateGrantSchema)
   updateGrant(
     @Param('grantId', ParseUUIDPipe) grantId: string,
     @Body(new JoiValidationPipe(updateGrantSchema)) dto: UpdateGrantDto,
@@ -116,6 +126,7 @@ export class RbacController {
   }
 
   @Put('users/:userId/roles')
+  @ApiJoiBody(setUserRolesSchema)
   setUserRoles(
     @Param('userId', ParseIntPipe) userId: number,
     @Body(new JoiValidationPipe(setUserRolesSchema)) dto: SetUserRolesDto,

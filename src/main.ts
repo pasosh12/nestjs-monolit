@@ -13,6 +13,7 @@ import {
 
 import { AppModule } from './core/app/app.module';
 import { ConfigService } from '@/core/config/config.service';
+import { setupSwagger } from '@/core/swagger/setup-swagger';
 
 async function bootstrap() {
   initializeTransactionalContext({ storageDriver: StorageDriver.AUTO });
@@ -47,6 +48,10 @@ async function bootstrap() {
   await app.register(fastifyCookie, {
     secret: configService.get('COOKIE_SECRET'),
   });
+
+  if (configService.get('NODE_ENV') !== 'production') {
+    setupSwagger(app);
+  }
 
   const port = configService.get('PORT');
 

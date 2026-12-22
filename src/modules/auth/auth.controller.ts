@@ -8,7 +8,9 @@ import {
   Res,
   UsePipes,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { ApiJoiBody } from '@/common/swagger/api-joi-body.decorator';
 import { AuthService } from '@/modules/auth/auth.service';
 import {
   REFRESH_TOKEN_COOKIE,
@@ -21,6 +23,7 @@ import {
 } from '@/modules/auth/dto/create-user.dto';
 import { type LoginDto, loginSchema } from '@/modules/auth/dto/login.dto';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -31,6 +34,7 @@ export class AuthController {
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @UsePipes(new JoiValidationPipe(createUserSchema))
+  @ApiJoiBody(createUserSchema)
   async register(@Body() createUserDto: CreateUserDto) {
     return this.authService.register(createUserDto);
   }
@@ -38,6 +42,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UsePipes(new JoiValidationPipe(loginSchema))
+  @ApiJoiBody(loginSchema)
   async login(
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) reply: FastifyReply,
