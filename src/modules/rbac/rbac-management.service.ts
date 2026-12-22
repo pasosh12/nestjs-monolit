@@ -8,7 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { isUniqueViolation } from '@/common/database/is-unique-violation';
-import { UserService } from '@/modules/users/user.service';
+import { User } from '@/modules/users/user.entity';
 import { UserRole } from '@/modules/users/enums/user-role.enum';
 import { Role } from '@/modules/rbac/role.entity';
 import { Permission } from '@/modules/rbac/permission.entity';
@@ -43,7 +43,8 @@ export class RbacManagementService {
     private readonly grantRepository: Repository<RoleGrant>,
     @InjectRepository(UserRoleAssignment)
     private readonly userRoleRepository: Repository<UserRoleAssignment>,
-    private readonly userService: UserService,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
     private readonly cache: RbacCacheService,
   ) {}
 
@@ -257,7 +258,7 @@ export class RbacManagementService {
   }
 
   private async assertUserExists(userId: number): Promise<void> {
-    if (!(await this.userService.findById(userId))) {
+    if (!(await this.userRepository.exists({ where: { id: userId } }))) {
       throw new NotFoundException('User not found');
     }
   }
