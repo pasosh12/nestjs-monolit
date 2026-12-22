@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -9,7 +10,7 @@ import {
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiJoiBody } from '@/common/swagger/api-joi-body.decorator';
@@ -30,6 +31,9 @@ import {
   type ResendCodeDto,
   resendCodeSchema,
 } from '@/modules/auth/dto/confirm-code.dto';
+import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
+import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '@/modules/auth/types/jwt-payload.type';
 
 const PER_MINUTE = (limit: number) => ({
   default: { limit, ttl: 60_000 },
@@ -135,5 +139,12 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   logout(@Res({ passthrough: true }) reply: FastifyReply): void {
     this.tokenService.clearTokenCookies(reply);
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth()
+  me(@CurrentUser() actor: AuthenticatedUser) {
+    return this.authService.me(actor.userId);
   }
 }

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -8,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
@@ -33,13 +35,24 @@ import {
   EDITABLE_FIELD_SCHEMAS,
   type UpdateUserProfileDto,
 } from '@/modules/users/dto/update-user-profile.dto';
+import type { FastifyReply } from 'fastify';
+import { UserDeletionService } from '@/modules/users/user-deletion.service';
+import { ConfirmationRequired } from '@/modules/auth/challenge/challenge.service';
+
+type UserDeletedResponse = {
+  message: string;
+  userId: number;
+};
 
 @ApiTags('users')
 @ApiCookieAuth()
 @Controller('users')
 @UseGuards(ThrottlerGuard, JwtAuthGuard)
 export class UserProfileController {
-  constructor(private readonly profileService: UserProfileService) {}
+  constructor(
+    private readonly profileService: UserProfileService,
+    private readonly deletionService: UserDeletionService,
+  ) {}
 
   @Get(':userId')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
@@ -108,5 +121,50 @@ export class UserProfileController {
       dto.challengeId,
       actor,
     );
+  }
+
+  @Delete(':userId')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async deleteUser(
+    @Param('userId', ParseIntPipe) userId: number,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<ConfirmationRequired | UserDeletedResponse> {
+    const ticket = await this.deletionService.deleteUser(userId, actor);
+    if (ticket) {
+      reply.status(HttpStatus.ACCEPTED);
+      return ticket;
+    }
+    reply.status(HttpStatus.OK);
+    return { message: 'User deleted', userId };
+  }
+
+  @Post(':userId/deletion/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiJoiBody(confirmCodeSchema)
+  confirmDeletion(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body(new JoiValidationPipe(confirmCodeSchema)) dto: ConfirmCodeDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.deletionService.confirmDeletion(
+      userId,
+      dto.challengeId,
+      dto.code,
+      actor,
+    );
+  }
+
+  @Post(':userId/deletion/resend')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiJoiBody(resendCodeSchema)
+  resendDeletion(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body(new JoiValidationPipe(resendCodeSchema)) dto: ResendCodeDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.deletionService.resendDeletion(userId, dto.challengeId, actor);
   }
 }
