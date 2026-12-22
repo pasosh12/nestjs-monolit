@@ -23,6 +23,15 @@ export interface ChallengeTicket {
   expiresAt: Date;
 }
 
+/** API response when the client has to send back an emailed code. */
+export type ConfirmationRequired = ChallengeTicket & {
+  confirmationRequired: true;
+};
+
+export const confirmationRequired = (
+  ticket: ChallengeTicket,
+): ConfirmationRequired => ({ confirmationRequired: true, ...ticket });
+
 const invalidCode = () => new BadRequestException('Invalid code');
 const tooMany = (message: string) =>
   new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);

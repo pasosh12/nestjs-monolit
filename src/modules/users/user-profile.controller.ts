@@ -2,9 +2,12 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
@@ -15,6 +18,17 @@ import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@/modules/auth/types/jwt-payload.type';
 import { UserProfileService } from '@/modules/users/user-profile.service';
+import { JoiValidationPipe } from '@/common/pipes/joi-validation.pipe';
+import {
+  type EmailChangeDto,
+  emailChangeSchema,
+} from '@/modules/users/dto/email-change.dto';
+import {
+  type ConfirmCodeDto,
+  confirmCodeSchema,
+  type ResendCodeDto,
+  resendCodeSchema,
+} from '@/modules/auth/dto/confirm-code.dto';
 import {
   EDITABLE_FIELD_SCHEMAS,
   type UpdateUserProfileDto,
@@ -49,5 +63,50 @@ export class UserProfileController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.profileService.updateProfile(userId, body, actor);
+  }
+
+  /** Sends a code to the new email; the email changes only after confirm. */
+  @Post(':userId/email-change')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiJoiBody(emailChangeSchema)
+  requestEmailChange(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body(new JoiValidationPipe(emailChangeSchema)) dto: EmailChangeDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.profileService.requestEmailChange(userId, dto.newEmail, actor);
+  }
+
+  @Post(':userId/email-change/confirm')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiJoiBody(confirmCodeSchema)
+  confirmEmailChange(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body(new JoiValidationPipe(confirmCodeSchema)) dto: ConfirmCodeDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.profileService.confirmEmailChange(
+      userId,
+      dto.challengeId,
+      dto.code,
+      actor,
+    );
+  }
+
+  @Post(':userId/email-change/resend')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiJoiBody(resendCodeSchema)
+  resendEmailChange(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body(new JoiValidationPipe(resendCodeSchema)) dto: ResendCodeDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.profileService.resendEmailChange(
+      userId,
+      dto.challengeId,
+      actor,
+    );
   }
 }

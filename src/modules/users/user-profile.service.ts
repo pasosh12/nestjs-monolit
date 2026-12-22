@@ -24,6 +24,11 @@ import {
   UpdateUserProfileDto,
 } from '@/modules/users/dto/update-user-profile.dto';
 import { RbacService } from '@/modules/rbac/rbac.service';
+import {
+  ChallengeService,
+  confirmationRequired,
+  ConfirmationRequired,
+} from '@/modules/auth/challenge/challenge.service';
 import type { AuthenticatedUser } from '@/modules/auth/types/jwt-payload.type';
 
 @Injectable()
@@ -33,6 +38,7 @@ export class UserProfileService {
   constructor(
     private readonly userService: UserService,
     private readonly rbacService: RbacService,
+    private readonly challengeService: ChallengeService,
   ) {}
 
   /**
@@ -94,6 +100,77 @@ export class UserProfileService {
     } catch (error) {
       this.logUpdate(actor, userId, fieldNames, (error as Error).name);
       throw error;
+    }
+  }
+
+  /**
+   * Only the user may change their own email, and only after confirming a
+   * code sent to the new address. Admins use PATCH instead.
+   */
+  async requestEmailChange(
+    userId: number,
+    newEmail: string,
+    actor: AuthenticatedUser,
+  ): Promise<ConfirmationRequired> {
+    this.assertSelf(userId, actor);
+    const user = await this.findExisting(userId);
+    if (newEmail === user.email) {
+      throw new BadRequestException('New email is the same as the current one');
+    }
+    if (await this.userService.findByEmail(newEmail)) {
+      throw new ConflictException('Email is already in use');
+    }
+
+    const ticket = await this.challengeService.create(
+      userId,
+      'email-change',
+      newEmail,
+    );
+    this.logger.log(`Email change requested: user=${userId}`);
+    return confirmationRequired(ticket);
+  }
+
+  async confirmEmailChange(
+    userId: number,
+    challengeId: string,
+    code: string,
+    actor: AuthenticatedUser,
+  ): Promise<UserProfileResponse> {
+    this.assertSelf(userId, actor);
+    const challenge = await this.challengeService.verify(
+      challengeId,
+      'email-change',
+      code,
+    );
+    if (challenge.userId !== userId) {
+      throw new BadRequestException('Invalid code');
+    }
+
+    const user = await this.findExisting(userId);
+    user.email = challenge.email;
+    user.emailVerifiedAt = new Date();
+    const saved = await this.saveUniqueEmail(user);
+
+    this.logger.log(`Email changed: user=${userId}`);
+    return toUserProfileResponse(saved, 'self');
+  }
+
+  async resendEmailChange(
+    userId: number,
+    challengeId: string,
+    actor: AuthenticatedUser,
+  ): Promise<ConfirmationRequired> {
+    this.assertSelf(userId, actor);
+    const ticket = await this.challengeService.resend(
+      challengeId,
+      'email-change',
+    );
+    return confirmationRequired(ticket);
+  }
+
+  private assertSelf(userId: number, actor: AuthenticatedUser): void {
+    if (actor.userId !== userId) {
+      throw new ForbiddenException();
     }
   }
 
@@ -167,6 +244,11 @@ export class UserProfileService {
       user.emailVerifiedAt = null;
     }
 
+    return this.saveUniqueEmail(user);
+  }
+
+  /** The unique index wins a race between two users taking one email. */
+  private async saveUniqueEmail(user: User): Promise<User> {
     try {
       return await this.userService.save(user);
     } catch (error) {

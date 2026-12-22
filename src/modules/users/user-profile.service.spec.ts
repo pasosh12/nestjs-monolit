@@ -11,6 +11,7 @@ import { User } from './user.entity';
 import { UserRole } from './enums/user-role.enum';
 import { UserStatus } from './enums/user-status.enum';
 import { RbacService } from '@/modules/rbac/rbac.service';
+import { ChallengeService } from '@/modules/auth/challenge/challenge.service';
 
 jest.mock('typeorm-transactional', () => ({
   Transactional: () => () => undefined,
@@ -39,6 +40,12 @@ describe('UserProfileService', () => {
     save: jest.fn((user: User) => Promise.resolve(user)),
   };
   const rbac = { assertPermission: jest.fn() };
+  const ticket = { challengeId: 'c1', expiresAt: new Date() };
+  const challenges = {
+    create: jest.fn().mockResolvedValue(ticket),
+    verify: jest.fn(),
+    resend: jest.fn().mockResolvedValue(ticket),
+  };
   const actor = { userId: 1, email: 'me@example.com', role: UserRole.USER };
 
   beforeEach(async () => {
@@ -49,6 +56,7 @@ describe('UserProfileService', () => {
         UserProfileService,
         { provide: UserService, useValue: users },
         { provide: RbacService, useValue: rbac },
+        { provide: ChallengeService, useValue: challenges },
       ],
     }).compile();
 
@@ -195,6 +203,81 @@ describe('UserProfileService', () => {
       await expect(
         service.updateProfile(2, { photoUrl: null }, admin),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('email change', () => {
+    const me = () => makeUser({ id: 1, email: 'me@example.com' });
+
+    it('sends a code to the new email without changing it yet', async () => {
+      users.findById.mockResolvedValue(me());
+      users.findByEmail.mockResolvedValue(null);
+
+      await expect(
+        service.requestEmailChange(1, 'new@example.com', actor),
+      ).resolves.toEqual({ confirmationRequired: true, ...ticket });
+      expect(challenges.create).toHaveBeenCalledWith(
+        1,
+        'email-change',
+        'new@example.com',
+      );
+      expect(users.save).not.toHaveBeenCalled();
+    });
+
+    it('is forbidden for another user, even with permissions', async () => {
+      await expect(
+        service.requestEmailChange(2, 'new@example.com', actor),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(challenges.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects the current email and a taken one', async () => {
+      users.findById.mockResolvedValue(me());
+
+      await expect(
+        service.requestEmailChange(1, 'me@example.com', actor),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      users.findByEmail.mockResolvedValue(makeUser({ id: 3 }));
+      await expect(
+        service.requestEmailChange(1, 'taken@example.com', actor),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(challenges.create).not.toHaveBeenCalled();
+    });
+
+    it('changes and verifies the email on a valid code', async () => {
+      challenges.verify.mockResolvedValue({
+        userId: 1,
+        email: 'new@example.com',
+      });
+      users.findById.mockResolvedValue(me());
+
+      const profile = await service.confirmEmailChange(
+        1,
+        'c1',
+        '123456',
+        actor,
+      );
+
+      expect(challenges.verify).toHaveBeenCalledWith(
+        'c1',
+        'email-change',
+        '123456',
+      );
+      expect(profile.email).toBe('new@example.com');
+      expect(profile.fields.emailVerifiedAt).toBeInstanceOf(Date);
+    });
+
+    it("rejects another user's challenge", async () => {
+      challenges.verify.mockResolvedValue({
+        userId: 9,
+        email: 'x@example.com',
+      });
+
+      await expect(
+        service.confirmEmailChange(1, 'c1', '123456', actor),
+      ).rejects.toThrow('Invalid code');
+      expect(users.save).not.toHaveBeenCalled();
     });
   });
 });
