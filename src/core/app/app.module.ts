@@ -6,12 +6,13 @@ import { HealthModule } from '@/core/health/health.module';
 import { ThrottlerModule } from '@/core/throttler/throttler.module';
 
 /**
- * 
+ *
  * Application modules
- * 
+ *
  */
 import { UsersModule } from '@/modules/users/users.module';
 import { AuthModule } from '@/modules/auth/auth.module';
+import { RbacModule } from '@/modules/rbac/rbac.module';
 
 @Module({
   imports: [
@@ -21,11 +22,12 @@ import { AuthModule } from '@/modules/auth/auth.module';
     ThrottlerModule,
     AuthModule,
     /**
-     * 
+     *
      * Application modules
-     * 
+     *
      */
     UsersModule,
+    RbacModule,
   ],
 })
 export class AppModule {}

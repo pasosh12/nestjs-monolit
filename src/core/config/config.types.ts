@@ -8,6 +8,31 @@ export interface Config {
   COOKIE_SECRET: string;
 
   /**
+   * JWT options
+   */
+  JWT_ACCESS_SECRET: string;
+  JWT_REFRESH_SECRET: string;
+  JWT_ACCESS_TTL: string;
+  JWT_REFRESH_TTL: string;
+
+  /**
+   * Email confirmation flags
+   */
+  AUTH_EMAIL_CONFIRMATION_REGISTRATION_ENABLED: boolean;
+  AUTH_EMAIL_CONFIRMATION_LOGIN_ENABLED: boolean;
+  AUTH_EMAIL_CONFIRMATION_PASSWORD_RESET_ENABLED: boolean;
+
+  /**
+   * SMTP options
+   */
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_SECURE: boolean;
+  SMTP_USER: string;
+  SMTP_PASSWORD: string;
+  SMTP_FROM: string;
+
+  /**
    * Health check options
    */
   HEALTH_CHECK_ENABLED?: boolean;

@@ -1,8 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '@/modules/users/user.entity';
@@ -15,20 +11,28 @@ export class UserService {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  @Transactional()
-  async create(email: string, passwordHash: string): Promise<User> {
-    try {
-      const userInstance = this.userRepository.create({
-        email,
-        password: passwordHash,
-      });
-      return await this.userRepository.save(userInstance);
-    } catch (error) {
-      throw new InternalServerErrorException(error);
-    }
+  async findById(id: number): Promise<User | null> {
+    return this.userRepository.findOne({ where: { id } });
   }
 
-  async findOneByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOne({ where: { email: email } });
+  async findByEmail(email: string): Promise<User | null> {
+    return this.userRepository.findOne({ where: { email } });
+  }
+
+  @Transactional()
+  async create(email: string, passwordHash: string): Promise<User> {
+    const userInstance = this.userRepository.create({
+      email,
+      password: passwordHash,
+    });
+    return this.userRepository.save(userInstance);
+  }
+
+  async save(user: User): Promise<User> {
+    return this.userRepository.save(user);
+  }
+
+  async markLogin(userId: number): Promise<void> {
+    await this.userRepository.update(userId, { lastLoginAt: new Date() });
   }
 }
